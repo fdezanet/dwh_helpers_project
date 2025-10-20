@@ -1,0 +1,26 @@
+[project]
+name = "dwh-helpers"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Fabrice De Zanet ULG", email = "fabrice.dezanet@uliege.be" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "loguru>=0.7.3",
+     "pandas>=2.2.3",
+    "polars>=1.32.3",
+    "pymssql>=2.3.7",
+    "python-dotenv>=1.1.1",
+    "pyarrow",
+    "openpyxl>=3.1.5",
+    "rich>=14.1.0",
+]
+
+[project.scripts]
+dwh-helpers = "dwh_helpers:main"
+
+[build-system]
+requires = ["uv_build>=0.8.11,<0.9.0"]
+build-backend = "uv_build"
