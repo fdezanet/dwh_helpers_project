@@ -35,6 +35,11 @@ def main():
     orbi_by_category = _load_from_sql("sql_02_orbi_detail_asjc.sql")
     logger.info(f"ORBI by category shape: {orbi_by_category.collect().unique().shape}")
 
+    orbi_by_domain_cte = _load_from_sql("sql_02_orbi_b_CTE.sql")
+    logger.info(
+        f"ORBI by domain CTE shape: {orbi_by_domain_cte.collect().unique().shape}"
+    )
+
     # Nb academic staff by unit
     res = (
         ulis.unique()
@@ -45,6 +50,24 @@ def main():
         )
         .rename({"AFFECTATION": "UR"})
         .sort("Nbre chercheurs", descending=True)
+    )
+    print(res.collect())
+
+    res = orbi_by_domain_cte.select(
+        pl.col(("DMAT_LIB_UMATRICULE")).n_unique().alias("Nbre chercheurs")
+    )
+    print(res.collect())
+
+    # Nb of domains by researcher
+
+    res = (
+        orbi_by_domain_cte.unique()
+        .group_by("DMAT_LIB_UMATRICULE")
+        .agg(
+            pl.len().alias("Len"),
+            # pl.col(("UMATRICULE")).n_unique().alias("Nbre chercheurs"),
+        )
+        # .sort("Nbre row by chercheurs", descending=True)
     )
     print(res.collect())
 
