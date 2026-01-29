@@ -64,7 +64,7 @@ class PandasBackend:
             n = pd.read_sql_query(q_count, conn).iloc[0, 0]
             print("COUNT(*) depuis Python:", n)
 
-    def load_data_from_sql(self, query: str) -> pd.DataFrame:
+    def load_data_from_sql(self, query: str):
         """
         Loads data from the ORBi system by executing a SQL query against a remote database.
 
@@ -90,7 +90,7 @@ class PandasBackend:
 
         return df
 
-    def save_data(self, df: pd.DataFrame, filepath: Path) -> None:
+    def save_data(self, df, filepath: Path) -> None:
         """
         Saves the DataFrame to a Parquet file.
 
@@ -102,7 +102,7 @@ class PandasBackend:
         filepath.parent.mkdir(parents=True, exist_ok=True)
         df.to_parquet(filepath)
 
-    def load_from_parquet(self, filepath: Path) -> pd.DataFrame | pl.DataFrame:
+    def load_from_parquet(self, filepath: Path):
         """
         Loads a DataFrame from a Parquet file.
 
@@ -144,7 +144,7 @@ class PolarsBackend:
             n = pd.read_sql_query(q_count, conn).iloc[0, 0]
             print("COUNT(*) depuis Python:", n)
 
-    def load_data_from_sql(self, query: str) -> pl.LazyFrame:
+    def load_data_from_sql(self, query: str):
         """
         Loads data from the ORBi system by executing a SQL query against a remote database, using polars as backend.
 
@@ -171,7 +171,7 @@ class PolarsBackend:
 
         return df
 
-    def save_data(self, df: pl.DataFrame | pl.LazyFrame, filepath: Path) -> None:
+    def save_data(self, df, filepath: Path) -> None:
         """
         Saves the DataFrame to a Parquet file.
 
@@ -185,7 +185,7 @@ class PolarsBackend:
         filepath.parent.mkdir(parents=True, exist_ok=True)
         df.write_parquet(filepath)
 
-    def df_from_parquet(self, filepath: Path) -> pd.DataFrame | pl.DataFrame:
+    def df_from_parquet(self, filepath: Path):
         """
         Loads a DataFrame from a Parquet file.
 
