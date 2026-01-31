@@ -1,7 +1,7 @@
 [project]
 name = "dwh-helpers"
 version = "0.1.0"
-description = "Add your description here"
+description = "A unified interface for loading and managing data from data warehouses with support for multiple backends (Pandas, Polars) and connectors (Radius, SQLite)"
 readme = "README.md"
 authors = [
     { name = "Fabrice De Zanet ULG", email = "fabrice.dezanet@uliege.be" }
