@@ -6,7 +6,7 @@ import pandas as pd
 import polars as pl
 from loguru import logger
 
-from dwh_helpers.connections import ConnectorType, select_connector
+from dwh_helpers.backends.connections import ConnectorType, select_connector
 
 # Autorized extensions
 AUTORIZED_EXTENSIONS = [".parquet"]
@@ -21,11 +21,11 @@ class DataBackend(Enum):
     POLARS = "polars"
 
 
-def select_backend(backend: DataBackend, connector: ConnectorType):
+def select_backend(backend: DataBackend, connector: ConnectorType, **kwargs):
     if backend == DataBackend.PANDAS:
-        return PandasBackend(connector)
+        return PandasBackend(connector, **kwargs)
     elif backend == DataBackend.POLARS:
-        return PolarsBackend(connector)
+        return PolarsBackend(connector, **kwargs)
     else:
         raise ValueError(f"Unknown backend: {backend}")
 
@@ -46,8 +46,8 @@ class Backend(Protocol):
 
 
 class PandasBackend:
-    def __init__(self, connector: ConnectorType) -> None:
-        self.conn = select_connector(connector).connection()
+    def __init__(self, connector: ConnectorType, **kwargs) -> None:
+        self.conn = select_connector(connector, **kwargs).connection()
 
     def check_query(self, query: str) -> None:
         """
@@ -60,11 +60,11 @@ class PandasBackend:
         """
 
         # Extract the query content
-        sql = _read_query(query)
+        sql = read_query(query)
 
         with self.conn as conn:
             q_count = f"SELECT COUNT(*) AS n FROM ({sql}) Q"
-            n = pd.read_sql_query(q_count, conn).iloc[0, 0]
+            n = pd.read_sql_query(q_count, self.conn).iloc[0, 0]
             print("COUNT(*) depuis Python:", n)
 
     def load_from_sql(self, query: str):
@@ -77,7 +77,7 @@ class PandasBackend:
             DataFrame containing the data loaded from the ORBi system.
         """
 
-        sql = _read_query(query)
+        sql = read_query(query)
 
         try:
             df = pd.read_sql_query(sql, self.conn)
@@ -131,8 +131,8 @@ class PandasBackend:
 
 
 class PolarsBackend:
-    def __init__(self, connector: ConnectorType) -> None:
-        self.conn = select_connector(connector).connection()
+    def __init__(self, connector: ConnectorType, **kwargs) -> None:
+        self.conn = select_connector(connector, **kwargs).connection()
 
     def check_query(self, query: str) -> None:
         """
@@ -145,7 +145,7 @@ class PolarsBackend:
         """
 
         # Extract the query content
-        sql = _read_query(query)
+        sql = read_query(query)
 
         with self.conn as conn:
             q_count = f"SELECT COUNT(*) AS n FROM ({sql}) Q"
@@ -162,7 +162,7 @@ class PolarsBackend:
             DataFrame containing the data loaded from the ORBi system.
         """
 
-        sql = _read_query(query)
+        sql = read_query(query)
 
         try:
             # Use pandas to fetch, then convert to polars
@@ -218,6 +218,27 @@ class PolarsBackend:
 
 
 #############################
+# Helpers
+#############################
+
+
+def check_file_extension(file: Path) -> None:
+    if file.suffix not in AUTORIZED_EXTENSIONS:
+        raise ValueError(f"Unsupported file type: {file.suffix}")
+
+
+def read_query(query) -> str:
+    try:
+        with open(query, "r", encoding="utf-8") as file:
+            sql = file.read()
+            return sql
+
+    except FileNotFoundError as e:
+        logger.error(f"SQL file not found: {e}")
+        raise
+
+
+#############################
 # Check server
 #############################
 
@@ -248,29 +269,3 @@ class PolarsBackend:
 #             )
 #         )
 #         print(pd.read_sql_query("DBCC USEROPTIONS WITH NO_INFOMSGS;", conn))
-
-
-#############################
-# Helpers
-#############################
-
-
-def _check_file_extension(file: Path) -> None:
-    if file.suffix not in AUTORIZED_EXTENSIONS:
-        raise ValueError(f"Unsupported file type: {file.suffix}")
-
-
-#############################
-# Data loaders
-#############################
-
-
-def _read_query(query) -> str:
-    try:
-        with open(query, "r", encoding="utf-8") as file:
-            sql = file.read()
-            return sql
-
-    except FileNotFoundError as e:
-        logger.error(f"SQL file not found: {e}")
-        raise
