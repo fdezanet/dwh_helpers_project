@@ -9,13 +9,13 @@ authors = [
 requires-python = ">=3.13"
 dependencies = [
     "loguru>=0.7.3",
-     "pandas>=2.2.3",
-    "polars>=1.32.3",
     "pymssql>=2.3.7",
     "python-dotenv>=1.1.1",
     "pyarrow",
     "openpyxl>=3.1.5",
     "rich>=14.1.0",
+    "polars[all]>=1.37.1",
+    "pandas>=3.0.0",
 ]
 
 [project.scripts]
