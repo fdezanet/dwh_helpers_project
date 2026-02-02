@@ -45,7 +45,9 @@ class Backend(Protocol):
     def check_query(self, query: str) -> None: ...
 
 
-class PandasBackend:
+class BaseBackend:
+    """Base class with common backend functionality."""
+
     def __init__(self, connector: ConnectorType, **kwargs) -> None:
         self.conn = select_connector(connector, **kwargs).connection()
 
@@ -58,7 +60,6 @@ class PandasBackend:
         query : str
             The SQL query to be checked.
         """
-
         # Extract the query content
         sql = read_query(query)
 
@@ -67,6 +68,47 @@ class PandasBackend:
             n = pd.read_sql_query(q_count, self.conn).iloc[0, 0]
             print("COUNT(*) depuis Python:", n)
 
+    def _load_sql_with_pandas(self, sql: str) -> pd.DataFrame:
+        """
+        Helper method to load data using pandas.
+
+        Parameters
+        ----------
+        sql : str
+            The SQL query to execute.
+
+        Returns
+        -------
+        pd.DataFrame
+            DataFrame containing the loaded data.
+        """
+        try:
+            df = pd.read_sql_query(sql, self.conn)
+            nb_records = df.shape[0]
+            logger.info(f"{nb_records:,} records loaded from DWH.")
+            return df
+        except Exception as e:
+            logger.error(f"Failed to execute SQL query: {e}")
+            raise
+        finally:
+            self.conn.close()
+
+    def _save_parquet(self, df, filepath: Path) -> None:
+        """
+        Helper method to save data to parquet file.
+
+        Parameters
+        ----------
+        df : pd.DataFrame | pl.DataFrame | pl.LazyFrame
+            The DataFrame to be saved.
+        filepath : Path
+            The path where the file should be saved.
+        """
+        logger.info(f"Saving DataFrame to Parquet file: {filepath}")
+        filepath.parent.mkdir(parents=True, exist_ok=True)
+
+
+class PandasBackend(BaseBackend):
     def load_from_sql(self, query: str):
         """
         Loads data from the ORBi system by executing a SQL query against a remote database.
@@ -76,20 +118,8 @@ class PandasBackend:
         pd.DataFrame
             DataFrame containing the data loaded from the ORBi system.
         """
-
         sql = read_query(query)
-
-        try:
-            df = pd.read_sql_query(sql, self.conn)
-            nb_records = df.shape[0]
-            logger.info(f"{nb_records:,} records loaded from DWH.")
-        except Exception as e:
-            logger.error(f"Failed to execute SQL query: {e}")
-            raise
-        finally:
-            self.conn.close()
-
-        return df
+        return self._load_sql_with_pandas(sql)
 
     def save_data(self, df, filepath: Path) -> None:
         """
@@ -100,11 +130,9 @@ class PandasBackend:
         df : pd.DataFrame
             The DataFrame to be saved.
         """
-
         match filepath.suffix:
             case ".parquet":
-                logger.info(f"Saving DataFrame to Parquet file: {filepath}")
-                filepath.parent.mkdir(parents=True, exist_ok=True)
+                self._save_parquet(df, filepath)
                 df.to_parquet(filepath)
             case _:
                 logger.error(f"Unsupported file type: {filepath.suffix}")
@@ -130,28 +158,7 @@ class PandasBackend:
                 raise ValueError(f"Unsupported file type: {filepath.suffix}")
 
 
-class PolarsBackend:
-    def __init__(self, connector: ConnectorType, **kwargs) -> None:
-        self.conn = select_connector(connector, **kwargs).connection()
-
-    def check_query(self, query: str) -> None:
-        """
-        Check if the SQL query is valid by attempting to execute it.
-
-        Parameters
-        ----------
-        query : str
-            The SQL query to be checked.
-        """
-
-        # Extract the query content
-        sql = read_query(query)
-
-        with self.conn as conn:
-            q_count = f"SELECT COUNT(*) AS n FROM ({sql}) Q"
-            n = pd.read_sql_query(q_count, self.conn).iloc[0, 0]
-            print("COUNT(*) depuis Python:", n)
-
+class PolarsBackend(BaseBackend):
     def load_from_sql(self, query: str):
         """
         Loads data from the ORBi system by executing a SQL query against a remote database, using polars as backend.
@@ -161,21 +168,9 @@ class PolarsBackend:
         pl.DataFrame
             DataFrame containing the data loaded from the ORBi system.
         """
-
         sql = read_query(query)
-
-        try:
-            # Use pandas to fetch, then convert to polars
-            df_pd = pd.read_sql_query(sql, self.conn)
-            nb_records = df_pd.shape[0]
-            logger.info(f"{nb_records:,} records loaded from DWH.")
-            df = pl.from_pandas(df_pd).lazy()
-        except Exception as e:
-            logger.error(f"Failed to execute SQL query: {e}")
-            raise
-        finally:
-            self.conn.close()
-
+        df_pd = self._load_sql_with_pandas(sql)
+        df = pl.from_pandas(df_pd).lazy()
         return df
 
     def save_data(self, df, filepath: Path) -> None:
@@ -189,9 +184,9 @@ class PolarsBackend:
         """
         match filepath.suffix:
             case ".parquet":
+                self._save_parquet(df, filepath)
                 if isinstance(df, pl.LazyFrame):
                     df = df.collect()
-                filepath.parent.mkdir(parents=True, exist_ok=True)
                 df.write_parquet(filepath)
             case _:
                 logger.error(f"Unsupported file type: {filepath.suffix}")
