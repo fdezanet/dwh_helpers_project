@@ -45,5 +45,5 @@ def test_fake_sqlite():
 
 
 if __name__ == "__main__":
-    # test_radius()
-    test_fake_sqlite()
+    test_radius()
+    # test_fake_sqlite()
